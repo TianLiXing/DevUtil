@@ -1,0 +1,62 @@
+# ===== 操作系统 =====
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
+
+# Linux
+.directory
+
+# ===== IDE / 编辑器 =====
+# JetBrains (IntelliJ IDEA / WebStorm / PyCharm / GoLand 等)
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Eclipse
+.classpath
+.project
+.settings/
+.metadata/
+bin/
+
+# NetBeans
+nbproject/
+nbbuild/
+nbdist/
+
+# Sublime Text
+*.sublime-workspace
+*.sublime-project
+
+# Vim
+*.swp
+*.swo
+*~
+
+# ===== 本项目 =====
+# 临时截图
+.screenshots/
+
+# ===== 构建产物 / 依赖 =====
+node_modules/
+dist/
+build/
+*.log
