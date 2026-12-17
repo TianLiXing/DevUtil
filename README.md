@@ -29,6 +29,9 @@
 - **日志还原 SQL**：将 MyBatis 日志还原为可执行 SQL
 - **Mapper 生成 SQL**：根据 mapper.xml 生成 SQL
 
+### 表格
+- **Excel 占位符替换**：根据带 `{{占位符}}` 的模板 + Excel/CSV 数据逐行生成替换结果。支持 `.xls` / `.xlsx` / `.csv`，拖拽或点击上传；列映射支持多列拼接、自定义连接符；可配置表头行、忽略前 N 行、空值忽略整行
+
 ## 使用方式
 
 直接用浏览器打开 `index.html` 即可使用，无需构建或安装。
@@ -41,7 +44,7 @@ python -m http.server 8000
 
 ## 技术特点
 
-- 纯原生 HTML / CSS / JavaScript，无第三方依赖
+- 纯原生 HTML / CSS / JavaScript；除 SheetJS（本地引入 `xlsx.full.min.js`，用于解析 `.xls` / `.xlsx`）外无第三方依赖
 - 完全离线可用，所有计算均在本地完成
 - 单文件为主的实现，便于分发与部署
 - 侧边栏支持搜索、分类折叠、整体折叠（折叠后显示图标 + 悬停提示）
@@ -52,6 +55,9 @@ python -m http.server 8000
 eleven_util/
 ├── index.html        # 主页面（含全部工具 UI 与逻辑）
 ├── region-data.js    # 身份证行政区划数据（31 省 / 342 市 / 3056 县）
+├── xlsx.full.min.js  # SheetJS（本地引入，用于解析 .xls / .xlsx）
+├── favicon.svg       # 网站图标
+├── LICENSE
 ├── .gitignore
 └── README.md
 ```

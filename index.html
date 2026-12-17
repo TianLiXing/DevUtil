@@ -272,6 +272,20 @@
   .param-row input[type="text"] { flex: 1; max-width: 460px; }
   .param-del { padding: 3px 7px; font-size: 12px; line-height: 1; color: var(--red); }
   .param-type { font-size: 11px; color: var(--text-dim); background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; margin-left: 4px; white-space: nowrap; }
+  .xr-map-row { flex-wrap: wrap; align-items: flex-start; }
+  .xr-map-row .param-name { min-width: 80px; }
+  .xr-map-row select.xr-col { min-width: 150px; max-width: 220px; padding-right: 40px; }
+  .xr-map-row .xr-tag { font-size: 11px; color: var(--text-dim); }
+  .xr-map-row select.xr-join { min-width: 92px; }
+  .xr-map-row input.xr-join-custom { width: 72px; flex: 0 0 72px; }
+  .xr-map-row .xr-join-group { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+  .xr-map-row .xr-col-item { position: relative; display: inline-flex; align-items: center; }
+  .xr-map-row .xr-col-del { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; padding: 0; font-size: 14px; line-height: 18px; text-align: center; color: var(--red); background: transparent; border: none; cursor: pointer; }
+  .xr-map-row .xr-add { padding: 2px 9px; font-size: 14px; line-height: 1.4; margin-left: 8px; }
+  .xr-map-row .xr-cols { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; min-width: 0; }
+  .xr-layout { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .xr-files-col { flex: 0 0 220px; min-width: 0; }
+  .xr-mapping-col { flex: 1; min-width: 0; }
 
   .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
   .stat {
@@ -299,7 +313,8 @@
     justify-content: center;
     gap: 10px;
   }
-  .file-name { font-size: 12px; color: var(--text-dim); word-break: break-all; text-align: center; }
+  .file-name { font-size: 12px; color: var(--text-dim); word-break: break-all; text-align: center; white-space: pre-line; }
+  .file-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
 
   .diff-toolbar { display: flex; align-items: center; gap: 4px; margin: 8px 0; flex-wrap: wrap; }
   .diff-tab { padding: 4px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 13px; }
@@ -360,6 +375,11 @@
     <div class="nav-group-title"><span>MyBatis</span><span class="arrow">▾</span></div>
     <div class="nav-item" data-tool="sqlrestore"><span class="ic">↩</span>日志还原 SQL</div>
     <div class="nav-item" data-tool="sqlmapper"><span class="ic">➤</span>Mapper 生成 SQL</div>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-group-title"><span>表格</span><span class="arrow">▾</span></div>
+    <div class="nav-item" data-tool="xlsreplace"><span class="ic">📊</span>Excel 占位符替换</div>
   </div>
 
   <div class="footer">v0.1 · 纯本地运行</div>
@@ -920,9 +940,69 @@
       <textarea id="sqlmapper-out" class="output auto-grow" readonly placeholder="生成的完整 SQL 将显示在这里"></textarea>
     </div>
   </section>
+
+  <!-- Excel 占位符替换 -->
+  <section class="tool" id="tool-xlsreplace">
+    <div class="card">
+      <h3>Excel 占位符替换</h3>
+      <p class="hint">上传 Excel（.xls / .xlsx）或 CSV 文件，用每一行的数据替换模板中的 {{占位符}}，逐行生成结果。</p>
+      <div class="sub-title" style="display:flex;align-items:center;justify-content:space-between;">
+        <span>文本模板</span>
+        <button data-act="xr-clear-template" class="small ghost">清空</button>
+      </div>
+      <textarea id="xr-template" placeholder="输入带占位符的模板，例如：&#10;你好 {{name}}，你的工号是 {{id}}，部门为 {{dept}}"></textarea>
+      <div class="xr-layout">
+        <div class="xr-files-col">
+          <div class="sub-title">数据文件</div>
+          <div class="file-zone" id="xr-file-zone" style="min-height:90px;">
+            <div class="btn-row" style="margin:0;">
+              <button data-act="xr-pick">选择文件</button>
+              <button data-act="xr-clear-file" id="xr-clear-file" style="display:none;">清除文件</button>
+            </div>
+            <div class="file-name" id="xr-file-name">点击选择或将文件拖拽到此处&#10;支持 .xls / .xlsx / .csv</div>
+            <input type="file" id="xr-file" accept=".xls,.xlsx,.csv" style="display:none;">
+          </div>
+        </div>
+        <div class="xr-mapping-col">
+          <div class="sub-title" style="display:flex;align-items:center;justify-content:space-between;">
+            <span>列映射</span>
+            <button data-act="xr-clear-mapping" class="small ghost">清空</button>
+          </div>
+          <div class="btn-row">
+            <span class="cron-flabel">工作表</span>
+            <select id="xr-sheet" disabled><option value="">请先选择文件</option></select>
+            <span class="cron-flabel" style="margin-left:16px;">表头行</span>
+            <input type="number" id="xr-header-row" value="" min="1" placeholder="无" style="width:64px;">
+            <span class="cron-flabel" style="margin-left:16px;">忽略前</span>
+            <input type="number" id="xr-skip-rows" value="0" min="0" style="width:64px;">
+            <span class="cron-flabel">行</span>
+          </div>
+          <div id="xr-mapping"></div>
+          <div class="msg" id="xr-msg"></div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="primary" data-act="xr-generate">生成</button>
+        <button data-act="xr-copy">复制结果</button>
+        <button data-act="xr-clear">重置</button>
+        <span class="cron-flabel" style="margin-left:8px;">分隔符</span>
+        <select id="xr-sep">
+          <option value="none" selected>无</option>
+          <option value="blank">空行</option>
+          <option value="line">横线</option>
+        </select>
+        <label style="margin-left:16px;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-dim);">
+          <input type="checkbox" id="xr-skip-empty">空值忽略整行
+        </label>
+      </div>
+      <div class="sub-title">生成结果（共 <span id="xr-count">0</span> 条）</div>
+      <textarea id="xr-out" class="output auto-grow" readonly placeholder="替换后的文本将逐条显示在这里"></textarea>
+    </div>
+  </section>
 </main>
 
 <script src="region-data.js"></script>
+<script src="xlsx.full.min.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -962,6 +1042,7 @@
     cron:    { title: 'Cron 生成与校验', desc: '生成与校验 Unix / Spring / Quartz Cron 表达式' },
     ts:      { title: '时间戳转换', desc: '10 位 / 13 位时间戳与时间相互转换' },
     dbgen:   { title: '数据库测试数据生成', desc: '输入建表语句生成 INSERT 测试数据' },
+    xlsreplace: { title: 'Excel 占位符替换', desc: '用 Excel 每行数据替换文本中的 {{占位符}}' },
   };
   document.querySelectorAll('.nav-item').forEach(item => {
     item.title = toolMeta[item.dataset.tool].title;
@@ -3280,6 +3361,448 @@
       if (!v) { setMsg('dbgen-msg', '没有可复制的内容', 'err'); return; }
       copyText(v, ok => flash(btn, ok ? '✓ 已复制' : '复制失败'));
     }
+  });
+
+  /* ---------- Excel 占位符替换 ---------- */
+  const XR = { workbook: null, sheetName: null, header: [], rows: [] };
+
+  function xrParseTemplate() {
+    const tpl = $('xr-template').value;
+    const re = /\{\{\s*([^{}]+?)\s*\}\}/g;
+    const seen = new Set(), out = [];
+    let m;
+    while ((m = re.exec(tpl))) {
+      const name = m[1].trim();
+      if (name && !seen.has(name)) { seen.add(name); out.push(name); }
+    }
+    return out;
+  }
+
+  function xrRenderMapping() {
+    const phs = xrParseTemplate();
+    const panel = $('xr-mapping');
+    panel.innerHTML = '';
+    if (!phs.length) {
+      panel.innerHTML = '<div class="hint">模板中未发现 {{占位符}}，请在上方输入模板。</div>';
+      return;
+    }
+    if (!XR.header.length) {
+      panel.innerHTML = '<div class="hint">请选择数据文件与工作表后，在此为每个占位符选择对应的列，并可设置过滤条件。</div>';
+      return;
+    }
+    const norm = s => String(s).toLowerCase().replace(/[\s_\-]+/g, '');
+    const headerRowNo = parseInt($('xr-header-row').value, 10) || 0;
+    const refRow = (headerRowNo >= 1 && headerRowNo <= XR.rows.length) ? XR.rows[headerRowNo - 1] : null;
+    const matches = phs.map(ph => {
+      if (!refRow) return -1;
+      const pn = norm(ph);
+      for (let i = 0; i < XR.header.length; i++) {
+        if (norm(refRow[i] == null ? '' : refRow[i]) === pn) return i;
+      }
+      return -1;
+    });
+    const allMatched = refRow ? matches.every(m => m >= 0) : false;
+    const makeSel = (ph, selectedIdx) => {
+      const sel = document.createElement('select');
+      sel.className = 'xr-col';
+      sel.dataset.ph = ph;
+      XR.header.forEach((h, i) => {
+        const o = document.createElement('option');
+        o.value = String(i);
+        let label = String(h);
+        if (allMatched) {
+          const ref = refRow[i];
+          if (ref != null && String(ref).trim() !== '') label += ' · ' + String(ref);
+        }
+        o.textContent = label;
+        sel.appendChild(o);
+      });
+      if (selectedIdx != null) sel.value = String(selectedIdx);
+      return sel;
+    };
+    XR._makeSel = makeSel;
+    const JOIN_OPTS = [['', '无'], [' ', '空格'], [',', '英文逗号'], ['，', '中文逗号'], ['-', '-'], ['_', '_'], ['__custom__', '自定义']];
+    phs.forEach((ph, idx) => {
+      const row = document.createElement('div');
+      row.className = 'param-row xr-map-row';
+      row.dataset.ph = ph;
+
+      const phTag = document.createElement('span');
+      phTag.className = 'xr-tag';
+      phTag.textContent = '占位符：';
+
+      const nm = document.createElement('span');
+      nm.className = 'param-name';
+      nm.textContent = '{{' + ph + '}}';
+
+      const valTag = document.createElement('span');
+      valTag.className = 'xr-tag';
+      valTag.textContent = '取值：';
+
+      const colsWrap = document.createElement('div');
+      colsWrap.className = 'xr-cols';
+
+      const colSel = makeSel(ph, (allMatched && matches[idx] >= 0) ? matches[idx] : null);
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'small ghost xr-add';
+      addBtn.textContent = '+';
+
+      const joinGroup = document.createElement('div');
+      joinGroup.className = 'xr-join-group';
+      joinGroup.style.display = 'none';
+
+      const joinTag = document.createElement('span');
+      joinTag.className = 'xr-tag xr-join-tag';
+      joinTag.textContent = '连接符：';
+
+      const joinSel = document.createElement('select');
+      joinSel.className = 'xr-join';
+      JOIN_OPTS.forEach(([v, label]) => {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = label;
+        joinSel.appendChild(o);
+      });
+
+      const joinCustom = document.createElement('input');
+      joinCustom.type = 'text';
+      joinCustom.className = 'xr-join-custom';
+      joinCustom.placeholder = '自定义连接符';
+      joinCustom.style.display = 'none';
+
+      joinGroup.appendChild(joinTag);
+      joinGroup.appendChild(joinSel);
+      joinGroup.appendChild(joinCustom);
+
+      colsWrap.appendChild(colSel);
+      colsWrap.appendChild(addBtn);
+      colsWrap.appendChild(joinGroup);
+
+      row.appendChild(phTag);
+      row.appendChild(nm);
+      row.appendChild(valTag);
+      row.appendChild(colsWrap);
+      panel.appendChild(row);
+    });
+    const names = Array.from(panel.querySelectorAll('.xr-map-row .param-name'));
+    let maxW = 0;
+    names.forEach(n => { n.style.width = 'auto'; n.style.whiteSpace = 'nowrap'; });
+    names.forEach(n => { const w = n.scrollWidth; if (w > maxW) maxW = w; });
+    names.forEach(n => { n.style.width = maxW + 'px'; });
+  }
+
+  function xrFmtDate(d) {
+    const p = n => String(n).padStart(2, '0');
+    const date = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    if (d.getHours() || d.getMinutes() || d.getSeconds()) {
+      return date + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    }
+    return date;
+  }
+
+  function xrColName(idx) {
+    let n = idx + 1, s = '';
+    while (n > 0) {
+      const m = (n - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s + '列';
+  }
+
+  function xrLoadSheet(sn) {
+    const ws = XR.workbook.Sheets[sn];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    while (aoa.length && aoa[aoa.length - 1].every(c => c === '' || c == null)) aoa.pop();
+    if (!aoa.length) { XR.header = []; XR.rows = []; xrRenderMapping(); return; }
+    const colCount = aoa.reduce((m, r) => Math.max(m, r.length), 0);
+    XR.header = Array.from({ length: colCount }, (_, i) => xrColName(i));
+    XR.rows = aoa;
+    XR.rows.forEach(row => {
+      for (let i = 0; i < row.length; i++) {
+        if (row[i] instanceof Date) row[i] = xrFmtDate(row[i]);
+      }
+    });
+    XR.sheetName = sn;
+    xrRenderMapping();
+  }
+
+  function xrParseCsv(text) {
+    const rows = [];
+    let row = [], field = '', inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else inQuotes = false;
+        } else field += ch;
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(field); field = '';
+      } else if (ch === '\n') {
+        row.push(field); rows.push(row); row = []; field = '';
+      } else if (ch === '\r') {
+        if (text[i + 1] !== '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      } else {
+        field += ch;
+      }
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function xrDecodeCsv(buf) {
+    const bytes = new Uint8Array(buf);
+    if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+      return new TextDecoder('utf-8').decode(buf);
+    }
+    if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+      return new TextDecoder('utf-16le').decode(buf);
+    }
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch (e) {
+      try { return new TextDecoder('gbk').decode(buf); }
+      catch (e2) { return new TextDecoder('utf-8').decode(buf); }
+    }
+  }
+
+  function xrSetSheetOptions(names, selected) {
+    const sel = $('xr-sheet');
+    sel.innerHTML = '';
+    names.forEach(sn => {
+      const o = document.createElement('option');
+      o.value = sn; o.textContent = sn;
+      sel.appendChild(o);
+    });
+    sel.disabled = false;
+    if (selected) sel.value = selected;
+  }
+
+  function xrLoadFile(file) {
+    const name = (file.name || '').toLowerCase();
+    const reader = new FileReader();
+    if (name.endsWith('.csv')) {
+      reader.onload = (e) => {
+        try {
+          const text = xrDecodeCsv(e.target.result);
+          const rows = xrParseCsv(text);
+          while (rows.length && rows[rows.length - 1].every(c => c === '')) rows.pop();
+          XR.workbook = null;
+          XR.sheetName = 'Sheet1';
+          if (!rows.length) {
+            XR.header = []; XR.rows = [];
+            xrSetSheetOptions(['Sheet1'], 'Sheet1');
+            xrRenderMapping();
+            setMsg('xr-msg', 'CSV 文件内容为空', 'err');
+            return;
+          }
+          const colCount = rows.reduce((m, r) => Math.max(m, r.length), 0);
+          XR.header = Array.from({ length: colCount }, (_, i) => xrColName(i));
+          XR.rows = rows;
+          xrSetSheetOptions(['Sheet1'], 'Sheet1');
+          xrRenderMapping();
+          setMsg('xr-msg', '已读取 CSV，共 ' + XR.rows.length + ' 行数据', 'ok');
+        } catch (err) {
+          setMsg('xr-msg', '解析失败：' + (err && err.message ? err.message : err), 'err');
+        }
+      };
+    } else {
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array', cellDates: true });
+          XR.workbook = wb;
+          XR.sheetName = null;
+          XR.header = []; XR.rows = [];
+          xrSetSheetOptions(wb.SheetNames, wb.SheetNames[0]);
+          if (wb.SheetNames[0]) xrLoadSheet(wb.SheetNames[0]);
+          setMsg('xr-msg', '已读取文件，共 ' + wb.SheetNames.length + ' 个工作表、' + XR.rows.length + ' 行数据', 'ok');
+        } catch (err) {
+          setMsg('xr-msg', '解析失败：' + (err && err.message ? err.message : err), 'err');
+        }
+      };
+    }
+    reader.onerror = () => setMsg('xr-msg', '读取文件失败', 'err');
+    reader.readAsArrayBuffer(file);
+  }
+
+  function xrGenerate() {
+    const tpl = $('xr-template').value;
+    if (!tpl.trim()) { setMsg('xr-msg', '请先输入模板', 'err'); return; }
+    if (!XR.rows.length) { setMsg('xr-msg', '请先上传 Excel / CSV 文件并确保包含数据行', 'err'); return; }
+    const mapping = {};
+    const joins = {};
+    document.querySelectorAll('#xr-mapping .xr-map-row').forEach(row => {
+      const ph = row.dataset.ph;
+      mapping[ph] = Array.from(row.querySelectorAll('.xr-col')).map(s => parseInt(s.value, 10));
+      let jv = row.querySelector('.xr-join').value;
+      if (jv === '__custom__') {
+        const c = row.querySelector('.xr-join-custom');
+        jv = c ? c.value : '';
+      }
+      joins[ph] = jv;
+    });
+    const skipEmpty = $('xr-skip-empty').checked;
+    const skipN = parseInt($('xr-skip-rows').value, 10) || 0;
+    const headerRowNo = parseInt($('xr-header-row').value, 10) || 0;
+    const skipTotal = Math.max(skipN, headerRowNo);
+    const mappedCols = Array.from(new Set(Object.values(mapping).flat()));
+    const re = /\{\{\s*([^{}]+?)\s*\}\}/g;
+    const results = [];
+    for (let i = skipTotal; i < XR.rows.length; i++) {
+      const row = XR.rows[i];
+      if (skipEmpty && mappedCols.some(c => { const v = row[c]; return v == null || String(v).trim() === ''; })) continue;
+      const out = tpl.replace(re, (full, ph) => {
+        const cols = mapping[ph.trim()];
+        if (!cols || !cols.length) return '';
+        const join = joins[ph.trim()] || '';
+        return cols.map(c => { const v = row[c]; return (v == null) ? '' : String(v); }).join(join);
+      });
+      results.push(out);
+    }
+    const sepMode = $('xr-sep').value;
+    const sep = sepMode === 'none' ? '\n' : (sepMode === 'line' ? ('\n' + '─'.repeat(30) + '\n') : '\n\n');
+    $('xr-out').value = results.join(sep);
+    $('xr-count').textContent = String(results.length);
+    autoGrow($('xr-out'));
+    setMsg('xr-msg', '已生成 ' + results.length + ' 条结果', 'ok');
+  }
+
+  function xrClearFile() {
+    $('xr-file').value = '';
+    XR.workbook = null; XR.sheetName = null; XR.header = []; XR.rows = [];
+    $('xr-file-name').textContent = '未选择文件\n支持 .xls / .xlsx / .csv';
+    $('xr-clear-file').style.display = 'none';
+    const sel = $('xr-sheet');
+    sel.innerHTML = '<option value="">请先选择文件</option>';
+    sel.disabled = true;
+    xrRenderMapping();
+    setMsg('xr-msg', '', '');
+  }
+
+  function xrClear() {
+    $('xr-template').value = '';
+    $('xr-out').value = '';
+    $('xr-out').style.height = '';
+    $('xr-count').textContent = '0';
+    $('xr-sep').value = 'none';
+    $('xr-skip-rows').value = '0';
+    $('xr-header-row').value = '';
+    xrClearFile();
+  }
+
+  function xrClearTemplate() {
+    $('xr-template').value = '';
+    $('xr-out').value = '';
+    $('xr-out').style.height = '';
+    $('xr-count').textContent = '0';
+    xrRenderMapping();
+    setMsg('xr-msg', '', '');
+  }
+
+  function xrClearMapping() {
+    $('xr-header-row').value = '';
+    $('xr-skip-rows').value = '0';
+    $('xr-skip-empty').checked = false;
+    $('xr-sep').value = 'none';
+    $('xr-out').value = '';
+    $('xr-out').style.height = '';
+    $('xr-count').textContent = '0';
+    xrRenderMapping();
+    setMsg('xr-msg', '', '');
+  }
+
+  $('xr-file').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    $('xr-file-name').textContent = f.name;
+    $('xr-clear-file').style.display = '';
+    xrLoadFile(f);
+  });
+  const xrZone = $('xr-file-zone');
+  xrZone.addEventListener('dragover', (e) => { e.preventDefault(); xrZone.classList.add('dragover'); });
+  xrZone.addEventListener('dragleave', () => xrZone.classList.remove('dragover'));
+  xrZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    xrZone.classList.remove('dragover');
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    $('xr-file-name').textContent = f.name;
+    $('xr-clear-file').style.display = '';
+    xrLoadFile(f);
+  });
+  $('xr-sheet').addEventListener('change', (e) => {
+    if (XR.workbook && e.target.value) xrLoadSheet(e.target.value);
+  });
+  $('xr-template').addEventListener('input', xrRenderMapping);
+  function xrRefreshJoin(row) {
+    const multi = row.querySelectorAll('.xr-col').length > 1;
+    const jg = row.querySelector('.xr-join-group');
+    if (jg) jg.style.display = multi ? '' : 'none';
+  }
+  $('xr-mapping').addEventListener('click', (e) => {
+    const del = e.target.closest('.xr-col-del');
+    if (del) {
+      const item = del.closest('.xr-col-item');
+      const row = del.closest('.xr-map-row');
+      if (item) item.remove();
+      if (row) xrRefreshJoin(row);
+      return;
+    }
+    const add = e.target.closest('.xr-add');
+    if (!add) return;
+    const row = add.closest('.xr-map-row');
+    if (!row || !XR._makeSel) return;
+    const item = document.createElement('span');
+    item.className = 'xr-col-item';
+    const newSel = XR._makeSel(row.dataset.ph, null);
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'small ghost xr-col-del';
+    delBtn.textContent = '×';
+    item.appendChild(newSel);
+    item.appendChild(delBtn);
+    add.parentNode.insertBefore(item, add);
+    xrRefreshJoin(row);
+  });
+  $('xr-mapping').addEventListener('change', (e) => {
+    const join = e.target.closest('.xr-join');
+    if (!join) return;
+    const row = join.closest('.xr-map-row');
+    const custom = row && row.querySelector('.xr-join-custom');
+    if (custom) custom.style.display = join.value === '__custom__' ? '' : 'none';
+  });
+  $('xr-sep').addEventListener('change', () => {
+    if (XR.rows.length && $('xr-template').value.trim()) xrGenerate();
+  });
+  $('xr-header-row').addEventListener('input', () => {
+    xrRenderMapping();
+    if (XR.rows.length && $('xr-template').value.trim()) xrGenerate();
+  });
+  $('xr-skip-rows').addEventListener('input', () => {
+    if (XR.rows.length && $('xr-template').value.trim()) xrGenerate();
+  });
+
+  $('tool-xlsreplace').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'xr-pick') { $('xr-file').click(); }
+    else if (act === 'xr-clear-file') { xrClearFile(); }
+    else if (act === 'xr-generate') { xrGenerate(); }
+    else if (act === 'xr-copy') {
+      const v = $('xr-out').value;
+      if (!v) { setMsg('xr-msg', '没有可复制的内容', 'err'); return; }
+      copyText(v, ok => flash(btn, ok ? '✓ 已复制' : '复制失败'));
+    }
+    else if (act === 'xr-clear') { xrClear(); }
+    else if (act === 'xr-clear-template') { xrClearTemplate(); }
+    else if (act === 'xr-clear-mapping') { xrClearMapping(); }
   });
 })();
 </script>
