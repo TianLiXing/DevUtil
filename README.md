@@ -57,7 +57,8 @@ python -m http.server 8000
 
 ```
 eleven_util/
-├── index.html        # 主页面（含全部工具 UI 与逻辑）
+├── index.html        # 主页面（工具 UI 与交互逻辑）
+├── hash.js           # 哈希算法库（MD5/SHA-1/SHA-256/SHA-512/CRC32/HMAC，纯 JS）
 ├── region-data.js    # 身份证行政区划数据（31 省 / 342 市 / 3056 县）
 ├── xlsx.full.min.js  # SheetJS（本地引入，用于解析 .xls / .xlsx）
 ├── favicon.svg       # 网站图标
