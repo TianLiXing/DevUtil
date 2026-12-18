@@ -282,18 +282,20 @@
   .param-type { font-size: 11px; color: var(--text-dim); background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; margin-left: 4px; white-space: nowrap; }
   .xr-map-row { flex-wrap: wrap; align-items: flex-start; }
   .xr-map-row .param-name { min-width: 80px; }
-  .xr-map-row select.xr-col { min-width: 150px; max-width: 220px; padding-right: 40px; }
+  .xr-map-row > .xr-tag, .xr-map-row > .param-name { display: inline-flex; align-items: center; height: 37px; }
+  .xr-map-row select.xr-col { min-width: 150px; max-width: 220px; }
   .xr-map-row .xr-tag { font-size: 11px; color: var(--text-dim); }
   .xr-map-row select.xr-join { min-width: 92px; }
   .xr-map-row input.xr-join-custom { width: 72px; flex: 0 0 72px; }
   .xr-map-row .xr-join-group { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
-  .xr-map-row .xr-col-item { position: relative; display: inline-flex; align-items: center; }
-  .xr-map-row .xr-col-del { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; padding: 0; font-size: 14px; line-height: 18px; text-align: center; color: var(--red); background: transparent; border: none; cursor: pointer; }
-  .xr-map-row .xr-add { padding: 2px 9px; font-size: 14px; line-height: 1.4; margin-left: 8px; }
+  .xr-map-row .xr-row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; margin-left: auto; }
+  .xr-map-row .xr-col-item { display: inline-flex; align-items: center; gap: 2px; }
+  .xr-map-row .xr-col-del { width: 18px; height: 18px; padding: 0; font-size: 14px; line-height: 18px; text-align: center; color: var(--red); background: transparent; border: none; cursor: pointer; flex-shrink: 0; }
+  .xr-map-row .xr-add { padding: 2px 9px; font-size: 14px; line-height: 1.4; }
   .xr-map-row .xr-cols { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; min-width: 0; }
-  .xr-layout { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
-  .xr-files-col { flex: 0 0 220px; min-width: 0; }
-  .xr-mapping-col { flex: 1; min-width: 0; }
+  .xr-layout { display: flex; flex-direction: column; gap: 16px; }
+  .xr-files-col { min-width: 0; }
+  .xr-mapping-col { min-width: 0; }
 
   .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
   .stat {
@@ -1141,7 +1143,7 @@
       <p class="hint">上传 Excel（.xls / .xlsx）或 CSV 文件，用每一行的数据替换模板中的 {{占位符}}，逐行生成结果。</p>
       <div class="sub-title" style="display:flex;align-items:center;justify-content:space-between;">
         <span>文本模板</span>
-        <button data-act="xr-clear-template" class="small ghost">清空</button>
+        <button data-act="xr-clear-template" class="small ghost">清空模板</button>
       </div>
       <textarea id="xr-template" placeholder="输入带占位符的模板，例如：&#10;你好 {{name}}，你的工号是 {{id}}，部门为 {{dept}}"></textarea>
       <div class="xr-layout">
@@ -1159,7 +1161,7 @@
         <div class="xr-mapping-col">
           <div class="sub-title" style="display:flex;align-items:center;justify-content:space-between;">
             <span>列映射</span>
-            <button data-act="xr-clear-mapping" class="small ghost">清空</button>
+            <button data-act="xr-clear-mapping" class="small ghost">重置列映射</button>
           </div>
           <div class="btn-row">
             <span class="cron-flabel">工作表</span>
@@ -3617,14 +3619,18 @@
       joinGroup.appendChild(joinSel);
       joinGroup.appendChild(joinCustom);
 
+      const actions = document.createElement('div');
+      actions.className = 'xr-row-actions';
+      actions.appendChild(joinGroup);
+      actions.appendChild(addBtn);
+
       colsWrap.appendChild(colSel);
-      colsWrap.appendChild(addBtn);
-      colsWrap.appendChild(joinGroup);
 
       row.appendChild(phTag);
       row.appendChild(nm);
       row.appendChild(valTag);
       row.appendChild(colsWrap);
+      row.appendChild(actions);
       panel.appendChild(row);
     });
     const names = Array.from(panel.querySelectorAll('.xr-map-row .param-name'));
@@ -3908,7 +3914,8 @@
     delBtn.textContent = '×';
     item.appendChild(newSel);
     item.appendChild(delBtn);
-    add.parentNode.insertBefore(item, add);
+    const colsWrap = row.querySelector('.xr-cols');
+    colsWrap.appendChild(item);
     xrRefreshJoin(row);
   });
   $('xr-mapping').addEventListener('change', (e) => {
