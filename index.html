@@ -1008,7 +1008,7 @@
       <div class="row-split">
         <div>
           <div class="msg" id="cron-gen-msg"></div>
-          <textarea id="cron-gen-out" class="output auto-grow" readonly placeholder="生成的 Cron 表达式将显示在这里"></textarea>
+          <textarea id="cron-gen-out" class="output auto-grow" placeholder="生成或粘贴 Cron 表达式（可反填到上方输入框）"></textarea>
         </div>
         <div style="padding-left: 16px;">
           <div class="msg" id="cron-next-msg"></div>
@@ -2946,6 +2946,7 @@
       input.dataset.field = key;
       input.value = (key === 'week' && mode === 'quartz') ? '?' : '*';
       input.style.width = '72px';
+      input.addEventListener('input', cronSyncFromFields);
       box.appendChild(label);
       box.appendChild(input);
     });
@@ -3171,8 +3172,52 @@
     const base = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
     return mode === 'unix' ? base : base + ':' + p(d.getSeconds());
   }
+  // 计算并展示下 5 次运行时间（expr 为空时清空展示）
+  function cronRenderNext(expr) {
+    if (!expr || !expr.trim()) { setMsg('cron-next-msg', '', ''); $('cron-next-list').innerHTML = ''; return; }
+    const mode = cronCurrentMode();
+    const res = cronValidateExpr(expr, mode);
+    if (!res.valid) { setMsg('cron-next-msg', res.error, 'err'); $('cron-next-list').innerHTML = ''; return; }
+    const pr = cronParseExpr(expr, mode);
+    if (!pr) { setMsg('cron-next-msg', '表达式解析失败', 'err'); $('cron-next-list').innerHTML = ''; return; }
+    if (pr.unsupported) {
+      setMsg('cron-next-msg', '含「' + CRON_FIELD_DEFS[pr.unsupported].name + '」字段的 L/W/# 等特殊符号，暂不支持计算运行时间', 'err');
+      $('cron-next-list').innerHTML = '';
+      return;
+    }
+    const list = [];
+    let cursor = new Date();
+    for (let i = 0; i < 5; i++) {
+      const nxt = cronComputeNext(pr.parsed, mode, cursor);
+      if (!nxt) break;
+      list.push(nxt);
+      cursor = nxt;
+    }
+    if (!list.length) { setMsg('cron-next-msg', '未找到未来的运行时间', 'err'); $('cron-next-list').innerHTML = ''; return; }
+    $('cron-next-list').innerHTML = list.map(d => '<div class="cron-next-item">' + cronFormatDate(d, mode) + '</div>').join('');
+    setMsg('cron-next-msg', '已计算下 ' + list.length + ' 次运行时间', 'ok');
+  }
+  // 由生成模块输入框联动：更新结果框并计算下 5 次
+  function cronSyncFromFields() {
+    const expr = cronReadFields().join(' ');
+    $('cron-gen-out').value = expr;
+    autoGrow($('cron-gen-out'));
+    cronRenderNext(expr);
+  }
+  // 由生成结果框联动：反填各输入框并计算下 5 次
+  function cronSyncFromExpr() {
+    const expr = $('cron-gen-out').value;
+    const mode = cronCurrentMode();
+    const parts = expr.trim().split(/\s+/);
+    if (parts.length === CRON_MODES[mode].fields.length) {
+      cronFillFields(parts);
+      setMsg('cron-gen-msg', '已反填到上方输入框', 'ok');
+    }
+    cronRenderNext(expr);
+  }
 
   cronRenderFields();
+  $('cron-gen-out').addEventListener('input', cronSyncFromExpr);
   CRON_PRESETS.forEach(p => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -3180,6 +3225,7 @@
     btn.textContent = p.name;
     btn.addEventListener('click', () => {
       cronFillFields(p[cronCurrentMode()]);
+      cronSyncFromFields();
       setMsg('cron-gen-msg', '', '');
     });
     $('cron-presets').appendChild(btn);
@@ -3198,10 +3244,18 @@
       const mode = cronCurrentMode();
       const expr = cronReadFields().join(' ');
       const res = cronValidateExpr(expr, mode);
-      if (!res.valid) { setMsg('cron-gen-msg', res.error, 'err'); $('cron-gen-out').value = ''; return; }
+      if (!res.valid) {
+        setMsg('cron-gen-msg', res.error, 'err');
+        $('cron-gen-out').value = '';
+        autoGrow($('cron-gen-out'));
+        setMsg('cron-next-msg', '', '');
+        $('cron-next-list').innerHTML = '';
+        return;
+      }
       $('cron-gen-out').value = expr;
       autoGrow($('cron-gen-out'));
       setMsg('cron-gen-msg', '已生成 ' + CRON_MODES[mode].label + ' 表达式（合法）', 'ok');
+      cronRenderNext(expr);
     }
     else if (act === 'cron-copy') {
       const v = $('cron-gen-out').value;
@@ -3229,30 +3283,10 @@
       setMsg('cron-check-msg', '', '');
     }
     else if (act === 'cron-next') {
-      const mode = cronCurrentMode();
-      let expr = $('cron-check').value.trim();
-      if (!expr) expr = $('cron-gen-out').value.trim();
+      let expr = $('cron-gen-out').value.trim();
+      if (!expr) expr = $('cron-check').value.trim();
       if (!expr) { setMsg('cron-next-msg', '请先输入或生成 Cron 表达式', 'err'); $('cron-next-list').innerHTML = ''; return; }
-      const res = cronValidateExpr(expr, mode);
-      if (!res.valid) { setMsg('cron-next-msg', res.error, 'err'); $('cron-next-list').innerHTML = ''; return; }
-      const pr = cronParseExpr(expr, mode);
-      if (!pr) { setMsg('cron-next-msg', '表达式解析失败', 'err'); $('cron-next-list').innerHTML = ''; return; }
-      if (pr.unsupported) {
-        setMsg('cron-next-msg', '含「' + CRON_FIELD_DEFS[pr.unsupported].name + '」字段的 L/W/# 等特殊符号，暂不支持计算运行时间', 'err');
-        $('cron-next-list').innerHTML = '';
-        return;
-      }
-      const list = [];
-      let cursor = new Date();
-      for (let i = 0; i < 5; i++) {
-        const nxt = cronComputeNext(pr.parsed, mode, cursor);
-        if (!nxt) break;
-        list.push(nxt);
-        cursor = nxt;
-      }
-      if (!list.length) { setMsg('cron-next-msg', '未找到未来的运行时间', 'err'); $('cron-next-list').innerHTML = ''; return; }
-      $('cron-next-list').innerHTML = list.map(d => '<div class="cron-next-item">' + cronFormatDate(d, mode) + '</div>').join('');
-      setMsg('cron-next-msg', '已计算下 ' + list.length + ' 次运行时间', 'ok');
+      cronRenderNext(expr);
     }
   });
 
