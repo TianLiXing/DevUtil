@@ -1522,6 +1522,12 @@
         mark = '▾';
         onClick = () => jsonFoldAt(i);
       }
+      // 初始空内容时，第一行也展示占位按钮，保持界面一致
+      const emptyInit = jsonIn.value === '' && i === 0;
+      if (!mark && emptyInit) {
+        mark = '▾';
+        onClick = () => jsonFoldAt(i);
+      }
       if (mark) {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1532,7 +1538,7 @@
         btn.addEventListener('click', onClick);
         gutter.appendChild(btn);
       }
-      if (jsonIsNodeLine(line)) {
+      if (jsonIsNodeLine(line) || emptyInit) {
         const ex = document.createElement('button');
         ex.type = 'button';
         ex.className = 'json-gutter-btn extract';
@@ -1676,7 +1682,7 @@
   let jsonExtractText = '';
   function showJsonNodeValue(i) {
     const info = jsonNodeInfoAt(i);
-    if (!info) return;
+    if (!info || !info.source.trim()) { setMsg('json-msg', '✗ 请先输入或粘贴 JSON', 'err'); return; }
     let text;
     try {
       const val = jsonExtractNodeValue(info.source);
