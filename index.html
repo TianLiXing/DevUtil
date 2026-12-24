@@ -232,8 +232,41 @@
     outline: none;
   }
   textarea:focus { border-color: var(--accent); }
+  textarea::placeholder, input::placeholder { color: var(--text-dim); opacity: .65; }
+  #json-in:focus::placeholder { color: transparent; }
   textarea.output { min-height: 120px; }
+  #enc-in, #enc-out { min-height: 140px; }
   textarea.auto-grow { resize: none; overflow: hidden; }
+  .json-editor { position: relative; }
+  .json-gutter { position: absolute; left: 0; top: 0; bottom: 0; width: 86px; pointer-events: none; z-index: 2; }
+  .json-gutter::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 84px;
+    width: 1px; background: var(--border);
+  }
+  .json-gutter-num {
+    position: absolute; left: 0; width: 24px;
+    height: 20px; line-height: 20px; text-align: right;
+    color: var(--text-dim); font-family: var(--mono); font-size: 12px;
+    user-select: none;
+  }
+  .json-gutter-btn {
+    position: absolute; left: 27px;
+    width: 24px; height: 20px; line-height: 18px;
+    padding: 0; background: var(--accent-soft); border: 1px solid var(--border); border-radius: 5px;
+    color: var(--accent); font-size: 14px; font-weight: 700; text-align: center; cursor: pointer;
+    pointer-events: auto;
+  }
+  .json-gutter-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .json-gutter-btn.extract {
+    left: 54px; font-size: 11px; font-weight: 600;
+    background: var(--panel-2); color: var(--text-dim);
+  }
+  .json-gutter-btn.extract:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .json-editor #json-in {
+    width: 100%;
+    padding-left: 91px;
+    line-height: 20px; overflow-x: auto; overflow-y: hidden;
+  }
 
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; align-items: center; }
   button {
@@ -264,6 +297,42 @@
   .msg { font-size: 12px; min-height: 18px; margin: 6px 0; }
   .msg.ok { color: var(--green); }
   .msg.err { color: var(--red); }
+
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0, 0, 0, .55);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .modal-mask[hidden] { display: none; }
+  .modal-box {
+    width: 100%; max-width: 460px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; box-shadow: 0 14px 40px rgba(0, 0, 0, .45);
+  }
+  .modal-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 600; color: var(--red); margin-bottom: 10px;
+  }
+  .modal-body {
+    font-size: 13px; line-height: 1.6; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 50vh; overflow: auto;
+  }
+  .modal-title.info { color: var(--accent); }
+  .modal-path {
+    margin: -4px 0 10px;
+    font-family: var(--mono); font-size: 12px; color: var(--text-dim);
+    word-break: break-all; user-select: all;
+  }
+  .modal-pre {
+    margin: 0; padding: 10px 12px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 50vh; overflow: auto;
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
   input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"], select {
     background: var(--panel-2);
@@ -428,19 +497,23 @@
   <section class="tool active" id="tool-json">
     <div class="card">
       <h2>JSON 格式化 / 压缩 / 校验</h2>
-      <p class="hint">粘贴 JSON，点击格式化；非法 JSON 会显示错误位置。</p>
-      <textarea id="json-in" placeholder='{"name":"demo","list":[1,2,3]}'></textarea>
+      <p class="hint">粘贴 JSON，点击格式化/压缩/转义等按钮，直接在输入框中修改原 JSON；行首 ▾/▸ 可折叠/展开节点，{} 按钮可提取节点值；非法 JSON 会以弹窗显示错误。</p>
       <div class="btn-row">
         <button class="primary" data-act="json-format">格式化</button>
         <button data-act="json-minify">压缩</button>
         <button data-act="json-validate">校验</button>
         <button data-act="json-escape">转义</button>
         <button data-act="json-unescape">反转义</button>
-        <button data-copy="json-out">复制结果</button>
+        <button data-act="json-fold-all">全部折叠</button>
+        <button data-act="json-unfold-all">全部展开</button>
+        <button data-act="json-copy">复制结果</button>
         <button data-act="json-reset">重置</button>
       </div>
+      <div class="json-editor">
+        <div class="json-gutter" id="json-gutter"></div>
+        <textarea id="json-in" class="auto-grow" wrap="off" placeholder='{"name":"demo","list":[1,2,3]}'></textarea>
+      </div>
       <div class="msg" id="json-msg"></div>
-      <textarea class="output" id="json-out" readonly placeholder="输出结果"></textarea>
     </div>
   </section>
 
@@ -567,32 +640,30 @@
         <label><input type="radio" name="regex-mode" value="chain" checked> 串联</label>
         <label><input type="radio" name="regex-mode" value="once"> 不串联</label>
       </div>
+      <label>输入文本</label>
+      <textarea id="regex-in"></textarea>
       <div class="row">
         <div class="col">
-          <label>输入文本</label>
-          <textarea id="regex-in"></textarea>
+          <label>正则表达式</label>
+          <input type="text" id="regex-pattern" style="width:100%;" placeholder="例如 \d+">
         </div>
         <div class="col">
-          <label>正则表达式</label>
-          <div class="inline">
-            <input type="text" id="regex-pattern" style="flex:1;" placeholder="例如 \d+">
-          </div>
           <label>替换为（留空则只查找）</label>
           <input type="text" id="regex-replace" style="width:100%;">
-          <label>标志</label>
-          <div class="switch-row" id="regex-flags">
-            <label><input type="checkbox" value="g" checked> 全局 g</label>
-            <label><input type="checkbox" value="i"> 忽略大小写 i</label>
-            <label><input type="checkbox" value="m"> 多行 m</label>
-            <label><input type="checkbox" value="s"> 点匹配换行 s</label>
-          </div>
-          <div class="btn-row">
-            <button class="primary" data-act="regex-run">执行替换</button>
-            <button data-act="regex-find">仅查找（高亮）</button>
-            <button data-copy="regex-out">复制结果</button>
-            <button data-act="regex-reset">重置</button>
-          </div>
         </div>
+      </div>
+      <div class="switch-row" style="margin-top:14px;gap:12px;" id="regex-flags">
+        <span style="font-size:12px;color:var(--text-dim);">标志</span>
+        <label><input type="checkbox" value="g" checked> 全局 g</label>
+        <label><input type="checkbox" value="i"> 忽略大小写 i</label>
+        <label><input type="checkbox" value="m"> 多行 m</label>
+        <label><input type="checkbox" value="s"> 点匹配换行 s</label>
+      </div>
+      <div class="btn-row" style="margin-top:18px;">
+        <button class="primary" data-act="regex-run">执行替换</button>
+        <button data-act="regex-find">仅查找（高亮）</button>
+        <button data-copy="regex-out">复制结果</button>
+        <button data-act="regex-reset">重置</button>
       </div>
       <div class="msg" id="regex-msg"></div>
       <label>输出</label>
@@ -1137,9 +1208,9 @@
       <p class="hint">粘贴 mapper.xml 后自动解析参数占位符，为每个参数填写值即可生成完整 SQL（支持 if / foreach / where / set / trim / choose / include 动态标签）。</p>
       <label>mapper.xml 内容</label>
       <textarea id="sqlmapper-xml" placeholder="粘贴 mapper.xml，例如：&#10;&lt;select id=&quot;selectByName&quot; resultType=&quot;map&quot;&gt;&#10;  SELECT * FROM user&#10;  &lt;where&gt;&#10;    &lt;if test=&quot;name != null&quot;&gt;AND name = #{name}&lt;/if&gt;&#10;  &lt;/where&gt;&#10;&lt;/select&gt;"></textarea>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 4px;">
+      <div style="display:flex;align-items:center;gap:10px;margin:14px 0 4px;">
         <span style="font-size:12px;color:var(--text-dim);">参数（填写后生成 SQL）</span>
-        <button class="small" data-act="sqlmapper-parse">解析参数</button>
+        <button class="small primary" data-act="sqlmapper-parse">重新解析参数</button>
       </div>
       <div id="sqlmapper-params-panel"></div>
       <div class="btn-row">
@@ -1157,9 +1228,9 @@
     <div class="card">
       <h2>Excel 占位符替换</h2>
       <p class="hint">上传 Excel（.xls / .xlsx）或 CSV 文件，用每一行的数据替换模板中的 {{占位符}}，逐行生成结果。</p>
-      <div class="sub-title" style="display:flex;align-items:center;justify-content:space-between;">
+      <div class="sub-title" style="display:flex;align-items:center;gap:10px;">
         <span>文本模板</span>
-        <button data-act="xr-clear-template" class="small ghost">清空模板</button>
+        <button data-act="xr-clear-template" class="small primary">清空模板</button>
       </div>
       <textarea id="xr-template" placeholder="输入带占位符的模板，例如：&#10;你好 {{name}}，你的工号是 {{id}}，部门为 {{dept}}"></textarea>
       <div class="xr-layout">
@@ -1175,9 +1246,9 @@
           </div>
         </div>
         <div class="xr-mapping-col">
-          <div class="sub-title" style="display:flex;align-items:center;justify-content:space-between;">
+          <div class="sub-title" style="display:flex;align-items:center;gap:10px;">
             <span>列映射</span>
-            <button data-act="xr-clear-mapping" class="small ghost">重置列映射</button>
+            <button data-act="xr-clear-mapping" class="small primary">重置列映射</button>
           </div>
           <div class="btn-row">
             <span class="cron-flabel">工作表</span>
@@ -1211,6 +1282,28 @@
     </div>
   </section>
 </main>
+
+<div class="modal-mask" id="err-modal" hidden>
+  <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="err-modal-title">
+    <div class="modal-title" id="err-modal-title">✗ 操作失败</div>
+    <div class="modal-body" id="err-modal-body"></div>
+    <div class="modal-actions">
+      <button class="primary" id="err-modal-ok" type="button">知道了</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="json-val-modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="json-val-title">
+    <div class="modal-title info" id="json-val-title">节点值</div>
+    <div class="modal-path" id="json-val-path"></div>
+    <pre class="modal-pre" id="json-val-body"></pre>
+    <div class="modal-actions">
+      <button id="json-val-close" type="button">关闭</button>
+      <button class="primary" id="json-val-copy" type="button">复制</button>
+    </div>
+  </div>
+</div>
 
 <script src="hash.js"></script>
 <script src="region-data.js"></script>
@@ -1305,8 +1398,24 @@
   });
 
   /* ---------- 通用工具函数 ---------- */
+  function showErrorModal(text) {
+    const modal = $('err-modal');
+    $('err-modal-body').textContent = String(text).replace(/^✗\s*/, '');
+    modal.hidden = false;
+    $('err-modal-ok').focus();
+  }
+  function closeErrorModal() { $('err-modal').hidden = true; }
+  $('err-modal-ok').addEventListener('click', closeErrorModal);
+  $('err-modal').addEventListener('click', (e) => { if (e.target === $('err-modal')) closeErrorModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('err-modal').hidden) closeErrorModal(); });
   function setMsg(id, text, type) {
     const el = $(id);
+    if (type === 'err' && text) {
+      el.textContent = '';
+      el.className = 'msg';
+      showErrorModal(text);
+      return;
+    }
     el.textContent = text;
     el.className = 'msg ' + (type || '');
   }
@@ -1348,16 +1457,349 @@
   }
 
   /* ---------- JSON ---------- */
-  const jsonIn = $('json-in'), jsonOut = $('json-out');
+  const jsonIn = $('json-in');
+  // 粘贴后把光标留在插入点，避免浏览器把页面滚到大段文本末尾
+  jsonIn.addEventListener('paste', () => {
+    const pos = jsonIn.selectionStart;
+    const sx = window.scrollX, sy = window.scrollY;
+    jsonIn.addEventListener('input', () => {
+      jsonIn.setSelectionRange(pos, pos);
+      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(sx, sy)));
+    }, { once: true });
+  });
+  let jsonFoldRecords = [];
+  function jsonFoldRanges(lines) {
+    const stacks = [];
+    const pairs = new Map();
+    for (let i = 0; i < lines.length; i++) {
+      const s = lines[i];
+      let inStr = false, esc = false;
+      for (let k = 0; k < s.length; k++) {
+        const ch = s[k];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (ch === '\\') esc = true;
+          else if (ch === '"') inStr = false;
+          continue;
+        }
+        if (ch === '"') { inStr = true; continue; }
+        if (ch === '{' || ch === '[') stacks.push(i);
+        else if (ch === '}' || ch === ']') {
+          const open = stacks.pop();
+          if (open !== undefined && open < i) pairs.set(open, i);
+        }
+      }
+    }
+    return pairs;
+  }
+  function jsonAutoGrow() {
+    jsonIn.style.height = 'auto';
+    const extra = jsonIn.scrollWidth > jsonIn.clientWidth ? 12 : 0;
+    jsonIn.style.height = Math.max(140, jsonIn.scrollHeight + extra) + 'px';
+  }
+  function jsonRenderGutter() {
+    const gutter = $('json-gutter');
+    const lines = jsonIn.value.split('\n');
+    const pairs = jsonFoldRanges(lines);
+    const used = new Set();
+    gutter.innerHTML = '';
+    for (let i = 0; i < lines.length; i++) {
+      const top = (13 + i * 20) + 'px';
+      const num = document.createElement('span');
+      num.className = 'json-gutter-num';
+      num.textContent = i + 1;
+      num.style.top = top;
+      gutter.appendChild(num);
+      const line = lines[i];
+      let mark = '', onClick = null;
+      const recIdx = jsonFoldRecords.findIndex((r, idx) => !used.has(idx) && r.collapsed === line);
+      if (recIdx >= 0) {
+        used.add(recIdx);
+        const rec = jsonFoldRecords[recIdx];
+        mark = '▸';
+        onClick = () => jsonUnfoldAt(i, rec);
+      } else if (pairs.has(i)) {
+        mark = '▾';
+        onClick = () => jsonFoldAt(i);
+      }
+      if (mark) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'json-gutter-btn';
+        btn.textContent = mark;
+        btn.title = mark === '▾' ? '折叠节点' : '展开节点';
+        btn.style.top = top;
+        btn.addEventListener('click', onClick);
+        gutter.appendChild(btn);
+      }
+      if (jsonIsNodeLine(line)) {
+        const ex = document.createElement('button');
+        ex.type = 'button';
+        ex.className = 'json-gutter-btn extract';
+        ex.textContent = '{}';
+        ex.title = '提取节点值';
+        ex.style.top = top;
+        ex.addEventListener('click', () => showJsonNodeValue(i));
+        gutter.appendChild(ex);
+      }
+    }
+  }
+  // 节点行：非空且不是收尾括号行（}/]）
+  function jsonIsNodeLine(line) {
+    const t = line.trim();
+    return t !== '' && !t.startsWith('}') && !t.startsWith(']');
+  }
+  // 取得显示行 i 对应节点在完整 JSON 中的原文（含键前缀与行尾逗号）
+  function jsonNodeInfoAt(i) {
+    const lines = jsonIn.value.split('\n');
+    if (i < 0 || i >= lines.length) return null;
+    const used = new Set();
+    const fullLines = [];
+    const ranges = [];
+    const expandLine = (line) => {
+      const idx = jsonFoldRecords.findIndex((r, k) => !used.has(k) && r.collapsed === line);
+      if (idx >= 0) {
+        used.add(idx);
+        const start = fullLines.length;
+        for (const l of jsonFoldRecords[idx].original) expandLine(l);
+        return { start, end: fullLines.length - 1, collapsed: true };
+      }
+      const pos = fullLines.length;
+      fullLines.push(line);
+      return { start: pos, end: pos, collapsed: false };
+    };
+    for (const line of lines) ranges.push(expandLine(line));
+    const r = ranges[i];
+    let end = r.end;
+    if (!r.collapsed) {
+      const close = jsonFoldRanges(fullLines).get(r.start);
+      if (close !== undefined) end = close;
+    }
+    return { source: fullLines.slice(r.start, end + 1).join('\n'), fullLines, start: r.start };
+  }
+  // 计算完整文本 fullLines 中第 targetLine 行起始节点从根开始的路径（键名为字符串，数组下标为数字）
+  function jsonPathAtLine(fullLines, targetLine) {
+    const text = fullLines.join('\n');
+    const n = text.length;
+    let p = 0, line = 0;
+    const stack = []; // { type: 'o' | 'a', key, idx }
+    let state = 'value';
+    let keyPath = null;
+    const curPath = () => stack.map(f => f.type === 'o' ? f.key : f.idx);
+    const skipWs = () => {
+      while (p < n) {
+        const c = text[p];
+        if (c === '\n') { line++; p++; }
+        else if (c === ' ' || c === '\t' || c === '\r') p++;
+        else break;
+      }
+    };
+    const readString = () => {
+      let out = '';
+      p++;
+      while (p < n) {
+        const c = text[p];
+        if (c === '\\') { out += c + (text[p + 1] || ''); p += 2; continue; }
+        if (c === '"') { p++; break; }
+        if (c === '\n') line++;
+        out += c; p++;
+      }
+      try { return JSON.parse('"' + out + '"'); } catch (e) { return out; }
+    };
+    while (p < n) {
+      skipWs();
+      if (p >= n) break;
+      const c = text[p];
+      const top = stack[stack.length - 1];
+      if (state === 'value') {
+        if (line === targetLine) return curPath();
+        if (c === '{') { p++; stack.push({ type: 'o', key: null }); state = 'key'; }
+        else if (c === '[') { p++; stack.push({ type: 'a', idx: 0 }); state = 'value'; }
+        else if (c === '"') { readString(); state = 'delim'; }
+        else { while (p < n && !/[\s,[\]{}]/.test(text[p])) p++; state = 'delim'; }
+        continue;
+      }
+      if (state === 'key') {
+        if (c === '}') { p++; stack.pop(); state = 'delim'; continue; }
+        if (c === '"') {
+          const k = readString();
+          if (top) top.key = k;
+          if (line === targetLine) keyPath = curPath();
+          state = 'colon';
+          continue;
+        }
+        p++;
+        continue;
+      }
+      if (state === 'colon') {
+        if (c === ':') { p++; state = 'value'; } else p++;
+        continue;
+      }
+      if (c === ',') {
+        p++;
+        if (top && top.type === 'a') top.idx++;
+        state = top && top.type === 'o' ? 'key' : 'value';
+      } else if (c === '}' || c === ']') {
+        p++; stack.pop(); state = 'delim';
+      } else {
+        p++;
+      }
+    }
+    return keyPath;
+  }
+  function jsonFormatPath(segs) {
+    let out = '$';
+    for (const s of segs) {
+      if (typeof s === 'number') out += '[' + s + ']';
+      else if (s !== null && s !== '' && !/[.\[\]\s"\\]/.test(s)) out += '.' + s;
+      else out += '[' + JSON.stringify(s) + ']';
+    }
+    return out;
+  }
+  // 从节点原文中去掉键前缀与行尾逗号，解析出值
+  function jsonExtractNodeValue(src) {
+    let s = src.trim();
+    if (s.endsWith(',')) s = s.slice(0, -1).trimEnd();
+    if (s.startsWith('"')) {
+      let k = 1, esc = false;
+      for (; k < s.length; k++) {
+        const ch = s[k];
+        if (esc) esc = false;
+        else if (ch === '\\') esc = true;
+        else if (ch === '"') break;
+      }
+      const rest = s.slice(k + 1).trim();
+      if (rest.startsWith(':')) s = rest.slice(1).trim();
+    }
+    return JSON.parse(s);
+  }
+  let jsonExtractText = '';
+  function showJsonNodeValue(i) {
+    const info = jsonNodeInfoAt(i);
+    if (!info) return;
+    let text;
+    try {
+      const val = jsonExtractNodeValue(info.source);
+      text = typeof val === 'string' ? val : JSON.stringify(val, null, 2);
+    } catch (e) {
+      setMsg('json-msg', '✗ 提取失败：' + e.message, 'err');
+      return;
+    }
+    const path = jsonPathAtLine(info.fullLines, info.start);
+    $('json-val-path').textContent = jsonFormatPath(path || []);
+    jsonExtractText = text;
+    $('json-val-body').textContent = text;
+    $('json-val-modal').hidden = false;
+    $('json-val-copy').focus();
+  }
+  function closeJsonValModal() { $('json-val-modal').hidden = true; }
+  $('json-val-close').addEventListener('click', closeJsonValModal);
+  $('json-val-copy').addEventListener('click', (e) => {
+    copyText(jsonExtractText, (ok) => flash(e.currentTarget, ok ? '✓ 已复制' : '复制失败'));
+  });
+  $('json-val-modal').addEventListener('click', (e) => { if (e.target === $('json-val-modal')) closeJsonValModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('json-val-modal').hidden) closeJsonValModal(); });
+  // 生成折叠后的占位行，附带元素个数，如 "list": [ … 3 项 ]
+  function jsonCollapsedLine(lines, i, j) {
+    const opener = lines[i].trimEnd();
+    const closer = lines[j].trim();
+    let count = '';
+    try {
+      // 内部已折叠的占位行先用 null 替换，保证能解析后统计直接元素个数
+      const src = lines.slice(i, j + 1).map((l) => {
+        if (!jsonFoldRecords.some(r => r.collapsed === l)) return l;
+        const m = l.match(/^(\s*"(?:[^"\\]|\\.)*"\s*:\s*)/);
+        const comma = /,\s*$/.test(l) ? ',' : '';
+        return (m ? m[1] : '') + 'null' + comma;
+      }).join('\n');
+      const val = jsonExtractNodeValue(src);
+      if (Array.isArray(val)) count = ' ' + val.length + ' 项';
+      else if (val && typeof val === 'object') count = ' ' + Object.keys(val).length + ' 项';
+    } catch (e) { /* 非合法 JSON 时不显示个数 */ }
+    return opener + ' …' + count + ' ' + closer[0] + (closer.endsWith(',') ? ',' : '');
+  }
+  function jsonFoldAt(i) {
+    const lines = jsonIn.value.split('\n');
+    const j = jsonFoldRanges(lines).get(i);
+    if (j === undefined) return;
+    const collapsed = jsonCollapsedLine(lines, i, j);
+    jsonFoldRecords.push({ collapsed, original: lines.slice(i, j + 1) });
+    lines.splice(i, j - i + 1, collapsed);
+    jsonIn.value = lines.join('\n');
+    jsonAutoGrow();
+    jsonRenderGutter();
+  }
+  function jsonUnfoldAt(i, rec) {
+    const lines = jsonIn.value.split('\n');
+    if (!rec || lines[i] !== rec.collapsed) rec = jsonFoldRecords.find(r => r.collapsed === lines[i]);
+    if (!rec) return;
+    const idx = jsonFoldRecords.indexOf(rec);
+    if (idx >= 0) jsonFoldRecords.splice(idx, 1);
+    lines.splice(i, 1, ...rec.original);
+    jsonIn.value = lines.join('\n');
+    jsonAutoGrow();
+    jsonRenderGutter();
+  }
+  // 从最内层节点开始逐个折叠，之后展开父节点时子节点仍保持折叠状态
+  function jsonFoldAll() {
+    let guard = 0;
+    while (guard++ < 10000) {
+      const lines = jsonIn.value.split('\n');
+      const pairs = jsonFoldRanges(lines);
+      if (!pairs.size) break;
+      let target = -1;
+      for (const open of pairs.keys()) if (open > target) target = open;
+      const j = pairs.get(target);
+      const collapsed = jsonCollapsedLine(lines, target, j);
+      jsonFoldRecords.push({ collapsed, original: lines.slice(target, j + 1) });
+      lines.splice(target, j - target + 1, collapsed);
+      jsonIn.value = lines.join('\n');
+    }
+    jsonAutoGrow();
+    jsonRenderGutter();
+  }
+  function jsonUnfoldAll() {
+    if (!jsonFoldRecords.length) return;
+    jsonIn.value = jsonGetFullText();
+    jsonFoldRecords = [];
+    jsonAutoGrow();
+    jsonRenderGutter();
+  }
+  function jsonGetFullText() {
+    const recs = jsonFoldRecords.slice();
+    let lines = jsonIn.value.split('\n');
+    let guard = 0;
+    while (recs.length && guard++ < 10000) {
+      let found = false;
+      for (let i = 0; i < lines.length; i++) {
+        const idx = recs.findIndex(r => r.collapsed === lines[i]);
+        if (idx >= 0) {
+          const rec = recs.splice(idx, 1)[0];
+          lines.splice(i, 1, ...rec.original);
+          found = true;
+          break;
+        }
+      }
+      if (!found) break;
+    }
+    return lines.join('\n');
+  }
   function jsonFormat(indent) {
     try {
-      const obj = JSON.parse(jsonIn.value);
-      jsonOut.value = JSON.stringify(obj, null, indent);
+      const obj = JSON.parse(jsonGetFullText());
+      jsonFoldRecords = [];
+      jsonIn.value = JSON.stringify(obj, null, indent);
+      jsonAutoGrow();
+      jsonRenderGutter();
       setMsg('json-msg', '✓ 校验通过', 'ok');
     } catch (e) {
       setMsg('json-msg', '✗ ' + e.message, 'err');
     }
   }
+  jsonIn.addEventListener('input', () => {
+    jsonAutoGrow();
+    jsonRenderGutter();
+  });
   $('tool-json').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
@@ -1365,18 +1807,34 @@
     if (act === 'json-format') jsonFormat(2);
     else if (act === 'json-minify') jsonFormat(0);
     else if (act === 'json-validate') {
-      try { JSON.parse(jsonIn.value); setMsg('json-msg', '✓ JSON 合法', 'ok'); }
+      try { JSON.parse(jsonGetFullText()); setMsg('json-msg', '✓ JSON 合法', 'ok'); }
       catch (e) { setMsg('json-msg', '✗ ' + e.message, 'err'); }
     }
+    else if (act === 'json-fold-all') jsonFoldAll();
+    else if (act === 'json-unfold-all') jsonUnfoldAll();
+    else if (act === 'json-copy') {
+      copyText(jsonGetFullText(), (ok) => flash(btn, ok ? '✓ 已复制' : '复制失败'));
+    }
     else if (act === 'json-escape') {
-      jsonOut.value = jsonIn.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+      const out = jsonGetFullText().replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+      jsonFoldRecords = [];
+      jsonIn.value = out;
+      jsonAutoGrow();
+      jsonRenderGutter();
     }
     else if (act === 'json-unescape') {
-      try { jsonOut.value = JSON.parse('"' + jsonIn.value.replace(/"/g, '\\"') + '"'); }
-      catch (e) { jsonOut.value = '解析失败：' + e.message; }
+      try {
+        const out = JSON.parse('"' + jsonGetFullText().replace(/"/g, '\\"') + '"');
+        jsonFoldRecords = [];
+        jsonIn.value = out;
+        jsonAutoGrow();
+        jsonRenderGutter();
+      } catch (e) { setMsg('json-msg', '✗ 解析失败：' + e.message, 'err'); }
     }
-    else if (act === 'json-reset') { jsonIn.value = ''; jsonOut.value = ''; setMsg('json-msg', '', ''); }
+    else if (act === 'json-reset') { jsonFoldRecords = []; jsonIn.value = ''; jsonAutoGrow(); jsonRenderGutter(); setMsg('json-msg', '', ''); }
   });
+  jsonAutoGrow();
+  jsonRenderGutter();
 
   /* ---------- 编解码 ---------- */
   const encIn = $('enc-in'), encOut = $('enc-out');
